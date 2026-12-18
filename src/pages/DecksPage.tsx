@@ -1,3 +1,4 @@
+import { isDue } from '../domain/review'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
@@ -55,7 +56,7 @@ export function DecksPage({ data, saveDeck, deleteDeck }: DecksPageProps) {
         <ul className="entries">
           {data.decks.map(deck => {
             const cards = data.cards.filter(card => card.deckId === deck.id)
-            const dueCount = cards.filter(card => card.dueAt <= now).length
+            const dueCount = cards.filter(card => isDue(card, now)).length
             return (
               <li key={deck.id}>
                 <h2><Link to={`/decks/${deck.id}`}>{deck.name}</Link></h2>

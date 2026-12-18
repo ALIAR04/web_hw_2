@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { removeDeck } from './domain/decks'
 import { createFlashcard } from './domain/models'
 import { loadAppData, saveAppData } from './domain/storage'
-import type { AppData, Deck, Flashcard } from './domain/models'
+import type { AppData, Deck, Flashcard, Settings } from './domain/models'
 import { DeckCardsPage } from './pages/DeckCardsPage'
 import { DecksPage } from './pages/DecksPage'
 import { Link, Navigate, NavLink, Route, Routes, useParams } from 'react-router'
@@ -40,6 +40,10 @@ export function App() {
   useEffect(() => {
     setStorageFailed(!saveAppData(data))
   }, [data])
+
+  function setReviewIntervalUnit(reviewIntervalUnit: Settings['reviewIntervalUnit']) {
+    setData(current => ({ ...current, settings: { ...current.settings, reviewIntervalUnit } }))
+  }
 
   function saveDeck(deck: Deck) {
     setData(current => ({
@@ -105,7 +109,20 @@ export function App() {
                 ))}
               </ul>
             )}</>} />
-          <Route path="/settings" element={<h1>تنظیمات</h1>} />
+          <Route path="/settings" element={
+            <>
+              <h1>تنظیمات</h1>
+              <label>
+                <input type="checkbox" checked={data.settings.reviewIntervalUnit === 'minutes'}
+                  onChange={event => setReviewIntervalUnit(event.target.checked ? 'minutes' : 'days')}
+                  aria-describedby="interval-mode-description" />
+                حالت آزمایشی دقیقه‌ای
+              </label>
+              <p id="interval-mode-description">
+                فاصلهٔ مرور بعد از پاسخ جدید برحسب {data.settings.reviewIntervalUnit === 'minutes' ? 'دقیقه' : 'روز'} محاسبه می‌شود.
+              </p>
+            </>
+          } />
           <Route path="*" element={<><h1>صفحه پیدا نشد</h1><Link to="/decks">بازگشت به مجموعه‌ها</Link></>} />
         </Routes>
       </main>
