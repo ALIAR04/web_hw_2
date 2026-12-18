@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { removeDeck } from './domain/decks'
 import { createFlashcard } from './domain/models'
+import { loadAppData, saveAppData } from './domain/storage'
 import type { AppData, Deck, Flashcard } from './domain/models'
 import { DeckCardsPage } from './pages/DeckCardsPage'
 import { DecksPage } from './pages/DecksPage'
@@ -33,12 +34,12 @@ function DeckCardsRoute({ data, saveCard, deleteCard }: DeckCardsRouteProps) {
 }
 
 export function App() {
-  const [data, setData] = useState<AppData>({
-    decks: [],
-    cards: [],
-    activeSession: null,
-    settings: { reviewIntervalUnit: 'days' },
-  })
+  const [data, setData] = useState(loadAppData)
+  const [storageFailed, setStorageFailed] = useState(false)
+
+  useEffect(() => {
+    setStorageFailed(!saveAppData(data))
+  }, [data])
 
   function saveDeck(deck: Deck) {
     setData(current => ({
@@ -67,7 +68,11 @@ export function App() {
   }
 
   function deleteCard(id: Flashcard['id']) {
-    setData(current => ({ ...current, cards: current.cards.filter(card => card.id !== id) }))
+    setData(current => ({
+      ...current,
+      cards: current.cards.filter(card => card.id !== id),
+      activeSession: current.activeSession?.cardIds.includes(id) ? null : current.activeSession,
+    }))
   }
 
   return (
@@ -83,6 +88,7 @@ export function App() {
         </div>
       </header>
       <main className="container">
+        {storageFailed && <p role="alert">ذخیره در مرورگر ممکن نیست. تغییرات با بستن یا بارگذاری دوبارهٔ صفحه از بین می‌روند.</p>}
         <Routes>
           <Route index element={<Navigate to="/decks" replace />} />
           <Route path="/decks" element={<DecksPage data={data} saveDeck={saveDeck} deleteDeck={deleteDeck} />} />
