@@ -105,3 +105,7 @@ h1 {
 [role='alert'] {
   color: #9b2020;
 }
+
+.card-text {
+  white-space: pre-wrap;
+}

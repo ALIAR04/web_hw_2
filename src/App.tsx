@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { removeDeck } from './domain/decks'
-import type { AppData, Deck } from './domain/models'
+import { createFlashcard } from './domain/models'
+import type { AppData, Deck, Flashcard } from './domain/models'
+import { DeckCardsPage } from './pages/DeckCardsPage'
 import { DecksPage } from './pages/DecksPage'
-import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
+import { Link, Navigate, NavLink, Route, Routes, useParams } from 'react-router'
 
 const navigation = [
   { path: '/decks', label: 'مجموعه‌ها' },
@@ -11,13 +13,22 @@ const navigation = [
   { path: '/settings', label: 'تنظیمات' },
 ]
 
-function DeckCardsPage() {
+interface DeckCardsRouteProps {
+  readonly data: AppData
+  readonly saveCard: (deckId: Deck['id'], content: Pick<Flashcard, 'question' | 'answer'>, id: Flashcard['id'] | null) => void
+  readonly deleteCard: (id: Flashcard['id']) => void
+}
+
+function DeckCardsRoute({ data, saveCard, deleteCard }: DeckCardsRouteProps) {
+  const { deckId } = useParams()
+  const deck = data.decks.find(item => item.id === deckId)
+  if (!deck) {
+    return <><h1>مجموعه پیدا نشد</h1><Link to="/decks">بازگشت به مجموعه‌ها</Link></>
+  }
+
   return (
-    <>
-      <h1>فلش‌کارت‌های مجموعه</h1>
-      <p>برای مشاهدهٔ کارت‌ها، یک مجموعه انتخاب کنید.</p>
-      <Link to="/decks">بازگشت به مجموعه‌ها</Link>
-    </>
+    <DeckCardsPage key={deck.id} deck={deck} cards={data.cards.filter(card => card.deckId === deck.id)}
+      saveCard={(content, id) => saveCard(deck.id, content, id)} deleteCard={deleteCard} />
   )
 }
 
@@ -42,6 +53,23 @@ export function App() {
     setData(current => removeDeck(current, id))
   }
 
+  function saveCard(deckId: Deck['id'], content: Pick<Flashcard, 'question' | 'answer'>, id: Flashcard['id'] | null) {
+    if (id !== null) {
+      setData(current => ({
+        ...current,
+        cards: current.cards.map(card => card.id === id && card.deckId === deckId ? { ...card, ...content } : card),
+      }))
+      return
+    }
+
+    const card = createFlashcard({ id: crypto.randomUUID(), deckId, ...content }, Date.now())
+    setData(current => ({ ...current, cards: [...current.cards, card] }))
+  }
+
+  function deleteCard(id: Flashcard['id']) {
+    setData(current => ({ ...current, cards: current.cards.filter(card => card.id !== id) }))
+  }
+
   return (
     <>
       <header className="site-header">
@@ -58,9 +86,19 @@ export function App() {
         <Routes>
           <Route index element={<Navigate to="/decks" replace />} />
           <Route path="/decks" element={<DecksPage data={data} saveDeck={saveDeck} deleteDeck={deleteDeck} />} />
-          <Route path="/decks/:deckId" element={<DeckCardsPage />} />
+          <Route path="/decks/:deckId" element={<DeckCardsRoute data={data} saveCard={saveCard} deleteCard={deleteCard} />} />
           <Route path="/study" element={<><h1>جلسهٔ مطالعه</h1><p>جلسه‌ای برای ادامه وجود ندارد.</p></>} />
-          <Route path="/cards" element={<><h1>همهٔ کارت‌ها</h1><p>هنوز کارتی وجود ندارد.</p></>} />
+          <Route path="/cards" element={<><h1>همهٔ کارت‌ها</h1>
+            {data.cards.length === 0 ? <p>هنوز کارتی وجود ندارد.</p> : (
+              <ul className="entries">
+                {data.cards.map(card => (
+                  <li key={card.id}>
+                    <h2><Link to={`/decks/${card.deckId}`}>{card.question}</Link></h2>
+                    <p className="card-text">{card.answer}</p>
+                  </li>
+                ))}
+              </ul>
+            )}</>} />
           <Route path="/settings" element={<h1>تنظیمات</h1>} />
           <Route path="*" element={<><h1>صفحه پیدا نشد</h1><Link to="/decks">بازگشت به مجموعه‌ها</Link></>} />
         </Routes>
