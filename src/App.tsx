@@ -1,3 +1,7 @@
+import { useState } from 'react'
+import { removeDeck } from './domain/decks'
+import type { AppData, Deck } from './domain/models'
+import { DecksPage } from './pages/DecksPage'
 import { Link, Navigate, NavLink, Route, Routes } from 'react-router'
 
 const navigation = [
@@ -18,6 +22,26 @@ function DeckCardsPage() {
 }
 
 export function App() {
+  const [data, setData] = useState<AppData>({
+    decks: [],
+    cards: [],
+    activeSession: null,
+    settings: { reviewIntervalUnit: 'days' },
+  })
+
+  function saveDeck(deck: Deck) {
+    setData(current => ({
+      ...current,
+      decks: current.decks.some(item => item.id === deck.id)
+        ? current.decks.map(item => item.id === deck.id ? deck : item)
+        : [...current.decks, deck],
+    }))
+  }
+
+  function deleteDeck(id: Deck['id']) {
+    setData(current => removeDeck(current, id))
+  }
+
   return (
     <>
       <header className="site-header">
@@ -33,7 +57,7 @@ export function App() {
       <main className="container">
         <Routes>
           <Route index element={<Navigate to="/decks" replace />} />
-          <Route path="/decks" element={<><h1>مجموعه‌ها</h1><p>هنوز مجموعه‌ای وجود ندارد.</p></>} />
+          <Route path="/decks" element={<DecksPage data={data} saveDeck={saveDeck} deleteDeck={deleteDeck} />} />
           <Route path="/decks/:deckId" element={<DeckCardsPage />} />
           <Route path="/study" element={<><h1>جلسهٔ مطالعه</h1><p>جلسه‌ای برای ادامه وجود ندارد.</p></>} />
           <Route path="/cards" element={<><h1>همهٔ کارت‌ها</h1><p>هنوز کارتی وجود ندارد.</p></>} />

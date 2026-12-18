@@ -54,3 +54,54 @@ main {
 h1 {
   margin-block: 0 0.5rem;
 }
+
+.entry-form,
+.entries > li {
+  background: #fff;
+  border: 1px solid #d8e0dc;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.entry-form {
+  display: grid;
+  gap: 0.65rem;
+  max-inline-size: 36rem;
+}
+
+.entry-form p,
+.entries h2 {
+  margin: 0;
+}
+
+.entry-form input,
+.entry-form textarea,
+.actions button {
+  font: inherit;
+  padding: 0.35rem 0.65rem;
+}
+
+.entry-form input,
+.entry-form textarea {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.entries {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+[role='alert'] {
+  color: #9b2020;
+}
