@@ -57,8 +57,7 @@ function recoverSession(value: unknown, decks: readonly Deck[], cards: readonly 
   return { deckId, mode, startedAt, cardIds: queue, reviews: history }
 }
 
-function recoverData(value: unknown): AppData {
-  const record = isRecord(value) ? value : {}
+function recoverCatalog(record: Record<string, unknown>): Catalog {
   const deckIds = new Set<string>()
   const deckNames = new Set<string>()
   const decks = arrayItems(record.decks).filter(isDeck).filter(deck => {
@@ -76,6 +75,28 @@ function recoverData(value: unknown): AppData {
     return true
   })
 
+  return { decks, cards }
+}
+
+export type Catalog = Pick<AppData, 'decks' | 'cards'>
+
+export function parseCatalog(source: string): Catalog | null {
+  try {
+    const parsed: unknown = JSON.parse(source)
+    if (!isRecord(parsed) || !Array.isArray(parsed.decks) || !Array.isArray(parsed.cards)) return null
+
+    const catalog = recoverCatalog(parsed)
+    const isRouteId = (deck: Deck) => /^[A-Za-z0-9_-]+$/.test(deck.id)
+    return catalog.decks.length === parsed.decks.length && catalog.cards.length === parsed.cards.length
+      && catalog.decks.every(isRouteId) ? catalog : null
+  } catch {
+    return null
+  }
+}
+
+function recoverData(value: unknown): AppData {
+  const record = isRecord(value) ? value : {}
+  const { decks, cards } = recoverCatalog(record)
   const reviewIntervalUnit = isRecord(record.settings) && record.settings.reviewIntervalUnit === 'minutes'
     ? 'minutes'
     : 'days'

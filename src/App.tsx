@@ -2,12 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { removeDeck } from './domain/decks'
 import { createFlashcard } from './domain/models'
 import { loadAppData, saveAppData } from './domain/storage'
+import type { Catalog } from './domain/storage'
 import { answerStudyCard, cardTimeLimit, finishStudy, startStudy } from './domain/study'
 import type { StudyState } from './domain/study'
 import type { AppData, Deck, Flashcard, ReviewOutcome, Settings, StudyMode } from './domain/models'
 import { DeckCardsPage } from './pages/DeckCardsPage'
 import { DecksPage } from './pages/DecksPage'
 import { StudyPage } from './pages/StudyPage'
+import { AllCardsPage } from './pages/AllCardsPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { Link, Navigate, NavLink, Route, Routes, useParams } from 'react-router'
 
 const navigation = [
@@ -75,6 +78,14 @@ export function App() {
     setData(current => ({ ...current, settings: { ...current.settings, reviewIntervalUnit } }))
   }
 
+  function importCatalog(catalog: Catalog) {
+    setStudy(current => ({
+      data: { ...current.data, ...catalog, activeSession: null },
+      result: null,
+      deadline: null,
+    }))
+  }
+
   function saveDeck(deck: Deck) {
     setData(current => ({
       ...current,
@@ -129,31 +140,8 @@ export function App() {
           <Route path="/decks/:deckId" element={<DeckCardsRoute data={data} saveCard={saveCard} deleteCard={deleteCard} />} />
           <Route path="/study" element={<StudyPage state={study} onStart={beginStudy} onAnswer={answerCard} onFinish={endStudy}
             onDismissResult={() => setStudy(current => ({ ...current, result: null }))} />} />
-          <Route path="/cards" element={<><h1>همهٔ کارت‌ها</h1>
-            {data.cards.length === 0 ? <p>هنوز کارتی وجود ندارد.</p> : (
-              <ul className="entries">
-                {data.cards.map(card => (
-                  <li key={card.id}>
-                    <h2><Link to={`/decks/${card.deckId}`}>{card.question}</Link></h2>
-                    <p className="card-text">{card.answer}</p>
-                  </li>
-                ))}
-              </ul>
-            )}</>} />
-          <Route path="/settings" element={
-            <>
-              <h1>تنظیمات</h1>
-              <label>
-                <input type="checkbox" checked={data.settings.reviewIntervalUnit === 'minutes'}
-                  onChange={event => setReviewIntervalUnit(event.target.checked ? 'minutes' : 'days')}
-                  aria-describedby="interval-mode-description" />
-                حالت آزمایشی دقیقه‌ای
-              </label>
-              <p id="interval-mode-description">
-                فاصلهٔ مرور بعد از پاسخ جدید برحسب {data.settings.reviewIntervalUnit === 'minutes' ? 'دقیقه' : 'روز'} محاسبه می‌شود.
-              </p>
-            </>
-          } />
+          <Route path="/cards" element={<AllCardsPage cards={data.cards} />} />
+          <Route path="/settings" element={<SettingsPage data={data} onChangeUnit={setReviewIntervalUnit} onImport={importCatalog} />} />
           <Route path="*" element={<><h1>صفحه پیدا نشد</h1><Link to="/decks">بازگشت به مجموعه‌ها</Link></>} />
         </Routes>
       </main>

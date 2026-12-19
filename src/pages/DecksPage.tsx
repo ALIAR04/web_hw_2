@@ -29,7 +29,7 @@ export function DecksPage({ data, saveDeck, deleteDeck }: DecksPageProps) {
       setError('نام مجموعه را وارد کنید.')
       return
     }
-    if (data.decks.some(deck => deck.id !== editingId && deck.name.toLowerCase() === trimmedName.toLowerCase())) {
+    if (data.decks.some(deck => deck.id !== editingId && deck.name.trim().toLowerCase() === trimmedName.toLowerCase())) {
       setError('مجموعه‌ای با این نام وجود دارد.')
       return
     }
