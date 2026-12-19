@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { answerStudyCard, finishStudy, startStudy, studyStats } from '../src/domain/study.ts'
+import { answerStudyCard, emptyStudyHistory, finishStudy, moveStudyHistory, startStudy, studyStats } from '../src/domain/study.ts'
 
 const now = 1_800_000_000_000
 const card = (id, dueAt, deckId = 'a') => ({ id, deckId, dueAt, box: 1, question: id, answer: id })
@@ -13,6 +13,7 @@ const initial = {
   },
   deadline: null,
   result: null,
+  history: emptyStudyHistory,
 }
 
 test('starts only due cards of the selected deck in timestamp order and allows only one session', () => {
@@ -46,4 +47,18 @@ test('scores an answer at the deadline as timed out exactly once and gives the n
   assert.equal(finished.data.activeSession, null)
   assert.equal(finished.deadline, null)
   assert.deepEqual(studyStats(finished.result.session), { correct: 1, incorrect: 1, timedOut: 1, moved: 1, success: 50 })
+})
+
+test('undo and redo restore session position and exact schedules, and a new answer invalidates redo', () => {
+  const started = startStudy(initial, 'a', 'normal', now)
+  const answered = answerStudyCard(started, 'first', 'correct', now)
+  const undone = moveStudyHistory(answered, 'undo')
+  assert.deepEqual(undone.data, started.data)
+  assert.deepEqual(moveStudyHistory(undone, 'redo'), answered)
+  const corrected = answerStudyCard(undone, 'first', 'incorrect', now + 1)
+  assert.equal(moveStudyHistory(corrected, 'redo'), corrected)
+  assert.deepEqual(finishStudy(corrected, now + 2).history, emptyStudyHistory)
+
+  const timed = answerStudyCard(startStudy(initial, 'a', 'timed', now), 'first', 'correct', now + 1)
+  assert.equal(moveStudyHistory(timed, 'undo'), timed)
 })

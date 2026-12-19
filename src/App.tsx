@@ -4,7 +4,7 @@ import { buildClozeCards } from './domain/cloze'
 import { createFlashcard } from './domain/models'
 import { loadAppData, saveAppData } from './domain/storage'
 import type { Catalog } from './domain/storage'
-import { answerStudyCard, cardTimeLimit, finishStudy, startStudy } from './domain/study'
+import { answerStudyCard, cardTimeLimit, emptyStudyHistory, finishStudy, moveStudyHistory, startStudy } from './domain/study'
 import type { StudyState } from './domain/study'
 import type { AppData, Deck, Flashcard, ReviewOutcome, Settings, StudyMode } from './domain/models'
 import { DeckCardsPage } from './pages/DeckCardsPage'
@@ -53,6 +53,7 @@ export function App() {
     return {
       data,
       result: null,
+      history: emptyStudyHistory,
       deadline: data.activeSession?.mode === 'timed' ? Date.now() + cardTimeLimit : null,
     }
   })
@@ -64,7 +65,12 @@ export function App() {
   }, [data])
 
   function setData(update: (current: AppData) => AppData) {
-    setStudy(current => ({ ...current, data: update(current.data) }))
+    setStudy(current => {
+      const updated = update(current.data)
+      return updated.activeSession
+        ? { ...current, data: updated }
+        : { ...current, data: updated, history: emptyStudyHistory, deadline: null }
+    })
   }
 
   function beginStudy(deckId: Deck['id'], mode: StudyMode) {
@@ -90,6 +96,7 @@ export function App() {
     setStudy(current => ({
       data: { ...current.data, ...catalog, activeSession: null },
       result: null,
+      history: emptyStudyHistory,
       deadline: null,
     }))
   }
@@ -166,7 +173,8 @@ export function App() {
             saveCloze={(deckId, source, groupId) => replaceCloze(deckId, groupId ?? crypto.randomUUID(), source)}
             deleteCloze={(deckId, groupId) => replaceCloze(deckId, groupId, null)} />} />
           <Route path="/study" element={<StudyPage state={study} onStart={beginStudy} onAnswer={answerCard} onFinish={endStudy}
-            onDismissResult={() => setStudy(current => ({ ...current, result: null }))} />} />
+            onDismissResult={() => setStudy(current => ({ ...current, result: null }))}
+            onMoveHistory={direction => setStudy(current => moveStudyHistory(current, direction))} />} />
           <Route path="/cards" element={<AllCardsPage cards={data.cards} />} />
           <Route path="/settings" element={<SettingsPage data={data} onChangeUnit={setReviewIntervalUnit} onImport={importCatalog} />} />
           <Route path="*" element={<><h1>صفحه پیدا نشد</h1><Link to="/decks">بازگشت به مجموعه‌ها</Link></>} />

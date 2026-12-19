@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { WrittenQuiz } from './WrittenQuiz'
 import { Link } from 'react-router'
 import type { Deck, Flashcard, ReviewOutcome, StudyMode } from '../domain/models'
 import { isDue } from '../domain/review'
@@ -11,6 +12,7 @@ interface StudyPageProps {
   readonly onAnswer: (cardId: Flashcard['id'], outcome: ReviewOutcome) => void
   readonly onFinish: () => void
   readonly onDismissResult: () => void
+  readonly onMoveHistory: (direction: 'undo' | 'redo') => void
 }
 
 const dateTime = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
@@ -66,18 +68,19 @@ function CurrentCard({ card, deadline, onAnswer }: CurrentCardProps) {
   )
 }
 
-export function StudyPage({ state, onStart, onAnswer, onFinish, onDismissResult }: StudyPageProps) {
-  const { data, result, deadline } = state
+export function StudyPage({ state, onStart, onAnswer, onFinish, onDismissResult, onMoveHistory }: StudyPageProps) {
+  const { data, result, deadline, history } = state
   const session = data.activeSession
+  const [quiz, setQuiz] = useState<{ deckName: string; cards: readonly Flashcard[] } | null>(null)
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
-    if (session || result) return
+    if (session || result || quiz) return
     const update = () => setNow(Date.now())
     update()
     const interval = window.setInterval(update, 1000)
     return () => window.clearInterval(interval)
-  }, [session, result])
+  }, [session, result, quiz])
 
   if (session) {
     const deck = data.decks.find(item => item.id === session.deckId)
@@ -90,10 +93,18 @@ export function StudyPage({ state, onStart, onAnswer, onFinish, onDismissResult 
         <p>{deck?.name} · کارت {session.reviews.length + 1} از {session.cardIds.length}</p>
         <p>درست: {stats.correct} · غلط: {stats.incorrect}</p>
         {card && <CurrentCard key={card.id} card={card} deadline={deadline} onAnswer={onAnswer} />}
-        <div className="actions study-actions"><button onClick={onFinish}>پایان جلسه</button></div>
+        <div className="actions study-actions">
+          {session.mode === 'normal' && <>
+            <button disabled={history.undo.length === 0} onClick={() => onMoveHistory('undo')}>واگرد پاسخ</button>
+            <button disabled={history.redo.length === 0} onClick={() => onMoveHistory('redo')}>انجام دوبارهٔ پاسخ</button>
+          </>}
+          <button onClick={onFinish}>پایان جلسه</button>
+        </div>
       </>
     )
   }
+
+  if (quiz) return <WrittenQuiz deckName={quiz.deckName} cards={quiz.cards} onExit={() => setQuiz(null)} />
 
   if (result) {
     const stats = studyStats(result.session)
@@ -126,15 +137,16 @@ export function StudyPage({ state, onStart, onAnswer, onFinish, onDismissResult 
             return (
               <li key={deck.id}>
                 <h2>{deck.name}</h2>
-                {due ? (
-                  <>
-                    <p>آمادهٔ مرور: {due}</p>
-                    <div className="actions">
+                <p>{due ? `آمادهٔ مرور: ${due}` : cards.length ? `نزدیک‌ترین مرور: ${dateTime.format(next)}` : 'این مجموعه کارتی ندارد.'}</p>
+                {cards.length > 0 && (
+                  <div className="actions">
+                    {due > 0 && <>
                       <button onClick={() => onStart(deck.id, 'normal')}>شروع جلسهٔ عادی</button>
                       <button onClick={() => onStart(deck.id, 'timed')}>شروع جلسهٔ زمان‌دار</button>
-                    </div>
-                  </>
-                ) : <p>{cards.length ? `نزدیک‌ترین مرور: ${dateTime.format(next)}` : 'این مجموعه کارتی ندارد.'}</p>}
+                    </>}
+                    <button onClick={() => setQuiz({ deckName: deck.name, cards })}>شروع آزمون نوشتاری</button>
+                  </div>
+                )}
               </li>
             )
           })}
