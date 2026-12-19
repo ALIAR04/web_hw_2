@@ -3,6 +3,8 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import type { Deck, Flashcard } from '../domain/models'
 
+const reviewDateTime = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' })
+
 type CardContent = Pick<Flashcard, 'question' | 'answer'>
 
 interface DeckCardsPageProps {
@@ -61,6 +63,7 @@ export function DeckCardsPage({ deck, cards, saveCard, deleteCard }: DeckCardsPa
             <li key={card.id}>
               <h2>{card.question}</h2>
               <p className="card-text">{card.answer}</p>
+              <p>جعبه: {card.box} · مرور بعدی: {reviewDateTime.format(card.dueAt)}</p>
               <div className="actions">
                 <button type="button" aria-label={`ویرایش کارت ${card.question}`} onClick={() => {
                   setEditingId(card.id)

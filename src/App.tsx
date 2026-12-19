@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { removeDeck } from './domain/decks'
 import { createFlashcard } from './domain/models'
 import { loadAppData, saveAppData } from './domain/storage'
-import type { AppData, Deck, Flashcard, Settings } from './domain/models'
+import { answerStudyCard, cardTimeLimit, finishStudy, startStudy } from './domain/study'
+import type { StudyState } from './domain/study'
+import type { AppData, Deck, Flashcard, ReviewOutcome, Settings, StudyMode } from './domain/models'
 import { DeckCardsPage } from './pages/DeckCardsPage'
 import { DecksPage } from './pages/DecksPage'
+import { StudyPage } from './pages/StudyPage'
 import { Link, Navigate, NavLink, Route, Routes, useParams } from 'react-router'
 
 const navigation = [
@@ -34,12 +37,39 @@ function DeckCardsRoute({ data, saveCard, deleteCard }: DeckCardsRouteProps) {
 }
 
 export function App() {
-  const [data, setData] = useState(loadAppData)
+  const [study, setStudy] = useState<StudyState>(() => {
+    const data = loadAppData()
+    return {
+      data,
+      result: null,
+      deadline: data.activeSession?.mode === 'timed' ? Date.now() + cardTimeLimit : null,
+    }
+  })
+  const { data } = study
   const [storageFailed, setStorageFailed] = useState(false)
 
   useEffect(() => {
     setStorageFailed(!saveAppData(data))
   }, [data])
+
+  function setData(update: (current: AppData) => AppData) {
+    setStudy(current => ({ ...current, data: update(current.data) }))
+  }
+
+  function beginStudy(deckId: Deck['id'], mode: StudyMode) {
+    const now = Date.now()
+    setStudy(current => startStudy(current, deckId, mode, now))
+  }
+
+  const answerCard = useCallback((cardId: Flashcard['id'], outcome: ReviewOutcome) => {
+    const now = Date.now()
+    setStudy(current => answerStudyCard(current, cardId, outcome, now))
+  }, [])
+
+  function endStudy() {
+    const now = Date.now()
+    setStudy(current => finishStudy(current, now))
+  }
 
   function setReviewIntervalUnit(reviewIntervalUnit: Settings['reviewIntervalUnit']) {
     setData(current => ({ ...current, settings: { ...current.settings, reviewIntervalUnit } }))
@@ -97,7 +127,8 @@ export function App() {
           <Route index element={<Navigate to="/decks" replace />} />
           <Route path="/decks" element={<DecksPage data={data} saveDeck={saveDeck} deleteDeck={deleteDeck} />} />
           <Route path="/decks/:deckId" element={<DeckCardsRoute data={data} saveCard={saveCard} deleteCard={deleteCard} />} />
-          <Route path="/study" element={<><h1>جلسهٔ مطالعه</h1><p>جلسه‌ای برای ادامه وجود ندارد.</p></>} />
+          <Route path="/study" element={<StudyPage state={study} onStart={beginStudy} onAnswer={answerCard} onFinish={endStudy}
+            onDismissResult={() => setStudy(current => ({ ...current, result: null }))} />} />
           <Route path="/cards" element={<><h1>همهٔ کارت‌ها</h1>
             {data.cards.length === 0 ? <p>هنوز کارتی وجود ندارد.</p> : (
               <ul className="entries">

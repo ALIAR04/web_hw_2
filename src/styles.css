@@ -109,3 +109,21 @@ h1 {
 .card-text {
   white-space: pre-wrap;
 }
+
+.study-card {
+  background: #fff;
+  border: 1px solid #d8e0dc;
+  border-radius: 0.5rem;
+  max-inline-size: 36rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.study-actions {
+  margin-block-start: 1rem;
+}
+
+.timer-warning {
+  color: #9b2020;
+  font-weight: bold;
+}
