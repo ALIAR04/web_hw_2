@@ -155,7 +155,7 @@ h1 {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 
-.settings-section + .settings-section {
+.entry-form + .entry-form {
   margin-block-start: 1rem;
 }
 

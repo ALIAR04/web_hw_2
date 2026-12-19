@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { removeDeck } from './domain/decks'
+import { buildClozeCards } from './domain/cloze'
 import { createFlashcard } from './domain/models'
 import { loadAppData, saveAppData } from './domain/storage'
 import type { Catalog } from './domain/storage'
@@ -20,13 +21,18 @@ const navigation = [
   { path: '/settings', label: 'تنظیمات' },
 ]
 
+type SaveCloze = (deckId: Deck['id'], source: string, groupId: string | null) => void
+type DeleteCloze = (deckId: Deck['id'], groupId: string) => void
+
 interface DeckCardsRouteProps {
   readonly data: AppData
   readonly saveCard: (deckId: Deck['id'], content: Pick<Flashcard, 'question' | 'answer'>, id: Flashcard['id'] | null) => void
   readonly deleteCard: (id: Flashcard['id']) => void
+  readonly saveCloze: SaveCloze
+  readonly deleteCloze: DeleteCloze
 }
 
-function DeckCardsRoute({ data, saveCard, deleteCard }: DeckCardsRouteProps) {
+function DeckCardsRoute({ data, saveCard, deleteCard, saveCloze, deleteCloze }: DeckCardsRouteProps) {
   const { deckId } = useParams()
   const deck = data.decks.find(item => item.id === deckId)
   if (!deck) {
@@ -35,7 +41,9 @@ function DeckCardsRoute({ data, saveCard, deleteCard }: DeckCardsRouteProps) {
 
   return (
     <DeckCardsPage key={deck.id} deck={deck} cards={data.cards.filter(card => card.deckId === deck.id)}
-      saveCard={(content, id) => saveCard(deck.id, content, id)} deleteCard={deleteCard} />
+      saveCard={(content, id) => saveCard(deck.id, content, id)} deleteCard={deleteCard}
+      saveCloze={(source, groupId) => saveCloze(deck.id, source, groupId)}
+      deleteCloze={groupId => deleteCloze(deck.id, groupId)} />
   )
 }
 
@@ -112,6 +120,23 @@ export function App() {
     setData(current => ({ ...current, cards: [...current.cards, card] }))
   }
 
+  function replaceCloze(deckId: Deck['id'], groupId: string, source: string | null) {
+    const previous = data.cards.filter(card => card.deckId === deckId && card.cloze?.groupId === groupId)
+    const replacement = source === null ? [] : buildClozeCards(
+      deckId, groupId, source, previous, Date.now(), () => crypto.randomUUID(),
+    )
+    if (!replacement) return
+
+    const keptIds = new Set(replacement.map(card => card.id))
+    const removedIds = new Set(previous.filter(card => !keptIds.has(card.id)).map(card => card.id))
+    const previousIds = new Set(previous.map(card => card.id))
+    setData(current => ({
+      ...current,
+      cards: [...current.cards.filter(card => !previousIds.has(card.id)), ...replacement],
+      activeSession: current.activeSession?.cardIds.some(id => removedIds.has(id)) ? null : current.activeSession,
+    }))
+  }
+
   function deleteCard(id: Flashcard['id']) {
     setData(current => ({
       ...current,
@@ -137,7 +162,9 @@ export function App() {
         <Routes>
           <Route index element={<Navigate to="/decks" replace />} />
           <Route path="/decks" element={<DecksPage data={data} saveDeck={saveDeck} deleteDeck={deleteDeck} />} />
-          <Route path="/decks/:deckId" element={<DeckCardsRoute data={data} saveCard={saveCard} deleteCard={deleteCard} />} />
+          <Route path="/decks/:deckId" element={<DeckCardsRoute data={data} saveCard={saveCard} deleteCard={deleteCard}
+            saveCloze={(deckId, source, groupId) => replaceCloze(deckId, groupId ?? crypto.randomUUID(), source)}
+            deleteCloze={(deckId, groupId) => replaceCloze(deckId, groupId, null)} />} />
           <Route path="/study" element={<StudyPage state={study} onStart={beginStudy} onAnswer={answerCard} onFinish={endStudy}
             onDismissResult={() => setStudy(current => ({ ...current, result: null }))} />} />
           <Route path="/cards" element={<AllCardsPage cards={data.cards} />} />

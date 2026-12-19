@@ -1,3 +1,4 @@
+import { parseCloze } from './cloze.ts'
 import type { AppData, BoxNumber, Deck, Flashcard, StudyReview, StudySession } from './models'
 
 export const STORAGE_KEY = 'leitner-box:v1'
@@ -22,9 +23,19 @@ function isDeck(value: unknown): value is Deck {
   return isRecord(value) && isText(value.id) && isText(value.name)
 }
 
+function hasValidCloze(value: Record<string, unknown>): boolean {
+  const cloze = value.cloze
+  if (cloze === undefined) return true
+  if (!isRecord(cloze) || !isText(cloze.groupId) || !isText(cloze.source)
+    || typeof cloze.index !== 'number' || !Number.isSafeInteger(cloze.index) || cloze.index < 0) return false
+
+  const content = parseCloze(cloze.source)?.[cloze.index]
+  return content !== undefined && content.question === value.question && content.answer === value.answer
+}
+
 function isCard(value: unknown): value is Flashcard {
   return isRecord(value) && isText(value.id) && isText(value.deckId)
-    && isText(value.question) && isText(value.answer) && isBox(value.box) && isTimestamp(value.dueAt)
+    && isText(value.question) && isText(value.answer) && isBox(value.box) && isTimestamp(value.dueAt) && hasValidCloze(value)
 }
 
 function isReview(value: unknown): value is StudyReview {
@@ -75,7 +86,25 @@ function recoverCatalog(record: Record<string, unknown>): Catalog {
     return true
   })
 
-  return { decks, cards }
+  const groups = new Map<string, Flashcard[]>()
+  for (const card of cards) {
+    if (!card.cloze) continue
+    const group = groups.get(card.cloze.groupId) ?? []
+    group.push(card)
+    groups.set(card.cloze.groupId, group)
+  }
+
+  const invalidGroups = new Set<string>()
+  for (const [id, group] of groups) {
+    const { cloze, deckId } = group[0]
+    if (!cloze || parseCloze(cloze.source)?.length !== group.length
+      || new Set(group.map(card => card.cloze?.index)).size !== group.length
+      || !group.every(card => card.deckId === deckId && card.cloze?.source === cloze.source)) {
+      invalidGroups.add(id)
+    }
+  }
+
+  return { decks, cards: cards.filter(card => !card.cloze || !invalidGroups.has(card.cloze.groupId)) }
 }
 
 export type Catalog = Pick<AppData, 'decks' | 'cards'>

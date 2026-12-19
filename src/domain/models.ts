@@ -5,6 +5,12 @@ export interface Deck {
 
 export type BoxNumber = 1 | 2 | 3 | 4 | 5
 
+export interface ClozeCard {
+  readonly groupId: string
+  readonly source: string
+  readonly index: number
+}
+
 export interface Flashcard {
   readonly id: string
   readonly deckId: Deck['id']
@@ -13,6 +19,7 @@ export interface Flashcard {
   readonly box: BoxNumber
   /** Unix timestamp in milliseconds. */
   readonly dueAt: number
+  readonly cloze?: ClozeCard
 }
 
 export type StudyMode = 'normal' | 'timed'
