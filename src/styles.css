@@ -192,3 +192,17 @@ h1 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.quiz-form {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.quiz-form textarea {
+  min-block-size: 4rem;
+  font: inherit;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  color: var(--ink);
+}
